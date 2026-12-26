@@ -692,6 +692,9 @@ const Split = (idsOption, options = {}) => {
     }
 
     elements.forEach(element => {
+        // No box means no layout yet, not a genuinely zero-sized pane.
+        if (!element.element.getClientRects().length) return
+
         const computedSize = element.element[getBoundingClientRect]()[dimension]
 
         if (computedSize < element.minSize) {
