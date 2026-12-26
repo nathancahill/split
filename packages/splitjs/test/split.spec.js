@@ -188,3 +188,183 @@ describe('Split', function() {
         expect(this.b.style.width).toBe('50%')
     })
 })
+
+// Hidden elements have no rendered box; their zero bounds are not a real size.
+describe('Split initialized without layout', function () {
+    beforeEach(function () {
+        this.wrapper = document.createElement('div')
+        this.parent = document.createElement('div')
+        this.parent.style.width = '800px'
+        this.parent.style.height = '600px'
+        this.a = document.createElement('div')
+        this.b = document.createElement('div')
+        this.parent.appendChild(this.a)
+        this.parent.appendChild(this.b)
+        this.wrapper.appendChild(this.parent)
+        document.body.appendChild(this.wrapper)
+    })
+
+    afterEach(function () {
+        if (this.split) this.split.destroy()
+        if (this.wrapper.parentNode) {
+            this.wrapper.parentNode.removeChild(this.wrapper)
+        }
+    })
+    ;['horizontal', 'vertical'].forEach(function (direction) {
+        var dimension = direction === 'horizontal' ? 'width' : 'height'
+
+        it(
+            'preserves minimum sizes under a hidden ancestor (' +
+                direction +
+                ')',
+            function () {
+                this.wrapper.style.display = 'none'
+                this.split = Split([this.a, this.b], {
+                    direction: direction,
+                    minSize: [100, 150],
+                })
+                this.wrapper.style.display = ''
+
+                this.split.collapse(0)
+                expect(this.a.getBoundingClientRect()[dimension]).toBeCloseTo(
+                    100,
+                    0,
+                )
+                this.split.collapse(1)
+                expect(this.b.getBoundingClientRect()[dimension]).toBeCloseTo(
+                    150,
+                    0,
+                )
+            },
+        )
+
+        it(
+            'preserves scalar minimum sizes before attachment (' +
+                direction +
+                ')',
+            function () {
+                document.body.removeChild(this.wrapper)
+                this.split = Split([this.a, this.b], {
+                    direction: direction,
+                    minSize: 120,
+                })
+                document.body.appendChild(this.wrapper)
+
+                this.split.collapse(0)
+                expect(this.a.getBoundingClientRect()[dimension]).toBeCloseTo(
+                    120,
+                    0,
+                )
+                this.split.collapse(1)
+                expect(this.b.getBoundingClientRect()[dimension]).toBeCloseTo(
+                    120,
+                    0,
+                )
+            },
+        )
+
+        it(
+            'does not expand percentages against hidden bounds (' +
+                direction +
+                ')',
+            function () {
+                var expected = direction === 'horizontal' ? 395 : 295
+                this.parent.style.display = 'none'
+                this.split = Split([this.a, this.b], {
+                    direction: direction,
+                    minSize: [100, 150],
+                    expandToMin: true,
+                })
+
+                expect(this.split.getSizes()).toEqual([50, 50])
+                this.parent.style.display = ''
+                expect(this.a.getBoundingClientRect()[dimension]).toBeCloseTo(
+                    expected,
+                    0,
+                )
+                expect(this.b.getBoundingClientRect()[dimension]).toBeCloseTo(
+                    expected,
+                    0,
+                )
+                this.split.collapse(0)
+                expect(this.a.getBoundingClientRect()[dimension]).toBeCloseTo(
+                    100,
+                    0,
+                )
+            },
+        )
+    })
+
+    it('applies minimum sizes after showing an initially undersized split', function () {
+        this.parent.style.display = 'none'
+        this.split = Split([this.a, this.b], {
+            sizes: [10, 90],
+            minSize: [100, 150],
+            expandToMin: true,
+        })
+
+        expect(this.split.getSizes()).toEqual([10, 90])
+        this.parent.style.display = ''
+        expect(this.a.getBoundingClientRect().width).toBeCloseTo(75, 0)
+        this.split.setSizes(this.split.getSizes())
+        expect(this.a.getBoundingClientRect().width).toBeCloseTo(100, 0)
+        expect(this.b.getBoundingClientRect().width).toBeCloseTo(690, 0)
+    })
+
+    it('preserves the minimum of an individually hidden pane', function () {
+        this.a.style.display = 'none'
+        this.split = Split([this.a, this.b], { minSize: [100, 150] })
+        this.a.style.display = ''
+
+        this.split.collapse(0)
+        expect(this.a.getBoundingClientRect().width).toBeCloseTo(100, 0)
+    })
+
+    it('preserves the middle pane minimum in a hidden three-pane split', function () {
+        var c = document.createElement('div')
+        this.parent.appendChild(c)
+        this.parent.style.display = 'none'
+        this.split = Split([this.a, this.b, c], { minSize: [60, 80, 90] })
+        this.parent.style.display = ''
+
+        this.split.collapse(1)
+        expect(this.b.getBoundingClientRect().width).toBeCloseTo(80, 0)
+        this.split.collapse(2)
+        expect(c.getBoundingClientRect().width).toBeCloseTo(90, 0)
+    })
+
+    it('still reduces the minimum of a genuinely undersized rendered pane', function () {
+        this.split = Split([this.a, this.b], {
+            sizes: ['50px', '740px'],
+            minSize: 100,
+        })
+        this.split.setSizes([50, 50])
+        this.split.collapse(0)
+
+        expect(this.a.getBoundingClientRect().width).toBeCloseTo(50, 0)
+    })
+
+    it('still reduces the minimum of a rendered zero-width pane', function () {
+        this.split = Split([this.a, this.b], {
+            sizes: ['0px', '790px'],
+            minSize: 100,
+        })
+        this.split.setSizes([50, 50])
+        this.split.collapse(0)
+
+        expect(this.a.getBoundingClientRect().width).toBeCloseTo(0, 0)
+    })
+
+    it('still measures visibility-hidden panes, which participate in layout', function () {
+        this.a.style.visibility = 'hidden'
+        this.split = Split([this.a, this.b], {
+            sizes: ['50px', '740px'],
+            minSize: 100,
+        })
+        this.a.style.visibility = ''
+        this.split.setSizes([50, 50])
+        this.split.collapse(0)
+
+        expect(this.a.getBoundingClientRect().width).toBeCloseTo(50, 0)
+    })
+})
