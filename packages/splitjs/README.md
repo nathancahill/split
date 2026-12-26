@@ -129,6 +129,10 @@ Split(['#one', '#two'], {
 })
 ```
 
+If an element has no rendered box when the split is created (for example, because
+an ancestor has `display: none`), its configured minimum is preserved. After
+showing or attaching the elements, dragging and `collapse()` use that minimum.
+
 #### maxSize. Default: `Infinity`
 
 An array of maximum sizes of the elements, specified as pixel values. Example: Setting the maximum sizes of the first element to `500px`, and not setting a maximum size on the second element.
@@ -161,6 +165,12 @@ Split(['#one', '#two'], {
     expandToMin: true,
 })
 ```
+
+When the elements have no rendered boxes yet, their initial percentages and
+configured minimums are preserved instead of expanding against zero bounds.
+Showing or attaching them does not automatically reapply `expandToMin`. Once
+they participate in layout, call `split.setSizes(split.getSizes())` to apply the
+minimums to their current percentages.
 
 #### gutterSize. Default: `10`
 
